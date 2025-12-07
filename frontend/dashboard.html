@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Your Cards</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">TP</div>
+      <div>
+        <div class="title">Welcome</div>
+        <div class="small">Your saved cards</div>
+      </div>
+    </div>
+
+    <div class="welcome-row">
+      <div class="text">Hi — here are your cards</div>
+      <button class="add-btn" id="logoutBtn">Logout</button>
+    </div>
+
+    <div id="cardList" class="card-list">
+      <!-- cards injected here -->
+    </div>
+
+    <div id="tokenArea"></div>
+
+    <div class="add-floating">
+      <button class="fab" id="goAdd">+ Add Card</button>
+    </div>
+  </div>
+
+<script src="js/api.js"></script>
+<script>
+const uid = localStorage.getItem('userId');
+if(!uid) location.href = 'index.html';
+
+document.getElementById('logoutBtn').onclick = () => {
+  localStorage.clear();
+  sessionStorage.removeItem('tempToken');
+  location.href = 'index.html';
+};
+document.getElementById('goAdd').onclick = () => location.href = 'addCard.html';
+
+// Render cards (calls your GET /api/cards/:userId via apiGetCards)
+async function renderCards(){
+  const res = await apiGetCards(uid);
+  const list = document.getElementById('cardList');
+  list.innerHTML = '';
+
+  if(!res.success || !res.cards || res.cards.length === 0){
+    list.innerHTML = '<div class="small">No cards found. Add one.</div>';
+    return;
+  }
+
+  res.cards.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    div.innerHTML = `
+      <div>
+        <div class="card-meta">**** **** **** ${c.last4}</div>
+        <div class="card-sub">Expiry ${c.expiryMonth}/${c.expiryYear}</div>
+      </div>
+      <div>
+        <button data-card-id="${c.cardId}" class="useBtn fab" style="padding:8px 12px;font-size:13px">Use</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// Click handler: generate token for that card
+document.addEventListener('click', async (e) => {
+  if (e.target.classList.contains('useBtn')) {
+    const cardId = e.target.dataset.cardId;
+    await generateAndShowToken(cardId);
+  }
+});
+
+async function generateAndShowToken(cardId){
+  // call your API to tokenize saved card
+  const res = await apiTokenize(cardId, uid); // apiTokenize sends { cardId, userId }
+  const area = document.getElementById('tokenArea');
+  area.innerHTML = ''; // clear previous
+
+  if (!res.success) {
+    area.innerHTML = `<div style="color:#b91c1c;padding:10px">${res.message || 'Failed to generate token'}</div>`;
+    return;
+  }
+
+  const tokenId = res.tokenId;
+  const expiresAt = new Date(res.expiresAt || Date.now() + 30*1000);
+  // show token box with countdown
+  area.innerHTML = `
+    <div class="token-box" id="activeTokenBox">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="token-line">Token: <span id="tokenValue">${tokenId}</span></div>
+          <div class="token-sub">Valid for <span id="countdown">30s</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button id="copyTok" class="pay-btn" style="background:#1f2937;padding:6px 10px">Copy</button>
+          <button id="payTok" class="pay-btn" style="background:var(--accent);padding:6px 10px">Pay</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // copy
+  document.getElementById('copyTok').onclick = () => {
+    navigator.clipboard.writeText(tokenId).then(() => alert('Token copied'));
+  };
+
+  // pay -> store token into sessionStorage and navigate to payment page
+  document.getElementById('payTok').onclick = () => {
+    sessionStorage.setItem('tempToken', tokenId);
+    // store expiry too for display (optional)
+    sessionStorage.setItem('tempTokenExpiry', expiresAt.toString());
+    location.href = 'payment.html';
+  };
+
+  // start countdown
+  startCountdown(expiresAt, document.getElementById('countdown'), () => {
+    // when expired, mark UI
+    const box = document.getElementById('activeTokenBox');
+    if(box) box.innerHTML = `<div style="color:#b91c1c;padding:12px;border-radius:10px;background:#fff6f6">Token expired</div>`;
+  });
+}
+
+// countdown helper
+function startCountdown(expiresAt, el, onExpire){
+  function tick(){
+    const now = new Date();
+    const diff = Math.max(0, Math.floor((new Date(expiresAt) - now)/1000));
+    el.textContent = diff + 's';
+    if(diff <= 0){
+      clearInterval(timer);
+      if(onExpire) onExpire();
+    }
+  }
+  tick();
+  const timer = setInterval(tick, 1000);
+}
+
+renderCards();
+</script>
+</body>
+</html>

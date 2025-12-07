@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Register</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">TP</div>
+      <div>
+        <div class="title">TokenPay</div>
+        <div class="small">Create your account</div>
+      </div>
+    </div>
+
+    <h3>Create Account</h3>
+
+    <form id="regForm" class="form">
+      <input id="name" class="input" type="text" placeholder="Full name" required />
+      <input id="email" class="input" type="email" placeholder="Email" required />
+      <input id="pass" class="input" type="password" placeholder="Password" required />
+      <button class="fab" type="submit">Register</button>
+    </form>
+
+    <a class="link" href="index.html">Already registered? Login</a>
+  </div>
+
+<script src="js/api.js"></script>
+<script>
+document.getElementById('regForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const res = await apiRegister({
+    email: document.getElementById('email').value,
+    password: document.getElementById('pass').value,
+    name: document.getElementById('name').value
+  });
+
+  if(res.success){
+    localStorage.setItem('userId', res.userId);
+    location.href = 'addCard.html';
+  } else {
+    alert(res.message || "Registration failed");
+  }
+};
+</script>
+</body>
+</html>

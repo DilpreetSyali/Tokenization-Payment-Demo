@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Payment</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">TP</div>
+      <div>
+        <div class="title">Make Payment</div>
+        <div class="small">Use token to complete payment</div>
+      </div>
+    </div>
+
+    <div class="pay-panel">
+      <div style="margin-bottom:8px;color:#374151;font-weight:700">Token</div>
+      <input id="tokenId" class="input" placeholder="Paste token or use one from dashboard" />
+
+      <div style="margin-top:12px"></div>
+
+      <div style="margin-top:6px;color:#374151;font-weight:700">Amount</div>
+      <input id="amount" class="input" type="number" placeholder="Amount" />
+
+      <div style="margin-top:6px;color:#374151;font-weight:700">Receiver</div>
+      <input id="receiver" class="input" placeholder="Receiver name or ID" />
+
+      <button id="doPay" class="pay-btn">Pay</button>
+
+      <div id="paymentResult" style="margin-top:10px"></div>
+    </div>
+
+    <a class="link" href="dashboard.html">Back to Dashboard</a>
+  </div>
+
+<script src="js/api.js"></script>
+<script>
+// If a temp token exists in sessionStorage (from "Pay with token"), prefill it.
+const temp = sessionStorage.getItem('tempToken');
+if(temp){
+  document.getElementById('tokenId').value = temp;
+  // optional: show expiry info
+  const expiry = sessionStorage.getItem('tempTokenExpiry');
+  if(expiry){
+    const par = document.createElement('div');
+    par.className = 'small';
+    par.style.marginTop = '6px';
+    par.textContent = 'Token generated earlier — will expire soon.';
+    document.querySelector('.pay-panel').insertBefore(par, document.getElementById('amount'));
+  }
+}
+
+// Pay button handler
+document.getElementById('doPay').onclick = async () => {
+  const tokenId = document.getElementById('tokenId').value.trim();
+  const amount  = document.getElementById('amount').value.trim();
+  const receiver = document.getElementById('receiver').value.trim();
+
+  if(!tokenId || !amount || !receiver){
+    document.getElementById('paymentResult').innerHTML =
+      '<div style="color:#b91c1c">All fields required</div>';
+    return;
+  }
+
+  // call backend
+  const res = await apiPay({ tokenId, amount, receiver });
+
+  if(res.success){
+    // clear temporary token
+    sessionStorage.removeItem('tempToken');
+    sessionStorage.removeItem('tempTokenExpiry');
+    location.href = 'success.html';
+  } else {
+    document.getElementById('paymentResult').innerHTML =
+      `<div style="color:#b91c1c">${res.message || 'Payment failed'}</div>`;
+  }
+};
+</script>
+</body>
+</html>

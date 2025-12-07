@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Add Card</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">TP</div>
+      <div>
+        <div class="title">Add Card</div>
+        <div class="small">Enter card details to save your card</div>
+      </div>
+    </div>
+
+    <form id="cardForm" class="form">
+      <input id="number" class="input" placeholder="Card Number (numbers only)" required>
+      <input id="expiry" class="input" placeholder="MM/YY" required>
+      <input id="cvv" class="input" placeholder="CVV" required>
+      <button class="fab" type="submit">Save Card</button>
+    </form>
+
+    <div id="result"></div>
+
+    <a class="link" href="dashboard.html">Back to Dashboard</a>
+  </div>
+
+<script src="js/api.js"></script>
+<script>
+const uid = localStorage.getItem('userId');
+if(!uid) location.href = 'index.html';
+
+document.getElementById('cardForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const cardNumber = document.getElementById('number').value.trim();
+  const expiry = document.getElementById('expiry').value.trim();
+  const cvv = document.getElementById('cvv').value.trim();
+
+  const [month, year] = expiry.split('/');
+  if(!month || !year){
+    alert('Expiry must be MM/YY');
+    return;
+  }
+
+  const res = await apiTokenizeCard({
+    cardNumber,
+    expiryMonth: month.replace(/^0/, ''),
+    expiryYear: year.length === 2 ? '20' + year : year,
+    cvv,
+    userId: uid
+  });
+
+  const container = document.getElementById('result');
+
+  if(res.success){
+    // Save only cardId — NOT tokenId (fake)
+    localStorage.setItem('lastAddedCardId', res.cardId);
+
+    container.innerHTML = `
+      <div class="token-box">
+        <div class="token-line">Card saved successfully!</div>
+        <div class="token-sub">Go to dashboard to generate a 30-sec token.</div>
+        <button id="goDash" class="pay-btn" style="margin-top:8px;width:100%">
+          Go to Dashboard
+        </button>
+      </div>
+    `;
+
+    document.getElementById('goDash').onclick = () => {
+      location.href = 'dashboard.html';
+    };
+
+  } else {
+    container.innerHTML = `
+      <div style="color:#b91c1c;padding:10px">
+        ${res.message || 'Failed to save card'}
+      </div>
+    `;
+  }
+};
+</script>
+</body>
+</html>
